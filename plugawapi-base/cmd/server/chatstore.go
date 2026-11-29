@@ -18,12 +18,12 @@ func (c *chatStore) save(sessionID, chatJID, senderJID, content, mediaType, medi
 	if fromMe {
 		from = 1
 	}
-	_, _ = c.db.Exec(`INSERT OR REPLACE INTO messages (id, session_id, chat_jid, sender_jid, content, media_type, media_url, timestamp, is_from_me, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+	_, _ = c.db.Exec(rebind(`INSERT OR REPLACE INTO messages (id, session_id, chat_jid, sender_jid, content, media_type, media_url, timestamp, is_from_me, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)`),
 		"m_"+ts.UTC().Format("20060102150405.000000000")+senderJID, sessionID, chatJID, senderJID, content, mediaType, mediaURL, ts.UTC().Format(time.RFC3339), from, time.Now().UTC().Format(time.RFC3339))
 }
 
 func (c *chatStore) listChats(sessionID string) []map[string]any {
-	res, err := c.db.Query(`SELECT chat_jid, MAX(timestamp) FROM messages WHERE session_id=? GROUP BY chat_jid ORDER BY MAX(timestamp) DESC`, sessionID)
+	res, err := c.db.Query(rebind(`SELECT chat_jid, MAX(timestamp) FROM messages WHERE session_id=? GROUP BY chat_jid ORDER BY MAX(timestamp) DESC`), sessionID)
 	if err != nil {
 		return nil
 	}
@@ -35,14 +35,14 @@ func (c *chatStore) listChats(sessionID string) []map[string]any {
 			continue
 		}
 		var lastMsg sql.NullString
-		_ = c.db.QueryRow(`SELECT content FROM messages WHERE session_id=? AND chat_jid=? ORDER BY timestamp DESC LIMIT 1`, sessionID, jid).Scan(&lastMsg)
+		_ = c.db.QueryRow(rebind(`SELECT content FROM messages WHERE session_id=? AND chat_jid=? ORDER BY timestamp DESC LIMIT 1`), sessionID, jid).Scan(&lastMsg)
 		out = append(out, map[string]any{"jid": jid, "lastTime": ts, "lastMessage": lastMsg.String})
 	}
 	return out
 }
 
 func (c *chatStore) listMessages(sessionID, chatJID string, limit int) []map[string]any {
-	rows, err := c.db.Query(`SELECT id, sender_jid, content, media_type, media_url, timestamp, is_from_me FROM messages WHERE session_id=? AND chat_jid=? ORDER BY timestamp ASC LIMIT ?`, sessionID, chatJID, limit)
+	rows, err := c.db.Query(rebind(`SELECT id, sender_jid, content, media_type, media_url, timestamp, is_from_me FROM messages WHERE session_id=? AND chat_jid=? ORDER BY timestamp ASC LIMIT ?`), sessionID, chatJID, limit)
 	if err != nil {
 		return nil
 	}
@@ -69,12 +69,12 @@ func (c *chatStore) listMessages(sessionID, chatJID string, limit int) []map[str
 
 func (c *chatStore) saveContacts(sessionID string, contacts []map[string]string) {
 	for _, ct := range contacts {
-		_, _ = c.db.Exec(`INSERT OR REPLACE INTO contacts (session_id, jid, name) VALUES (?,?,?)`, sessionID, ct["jid"], ct["name"])
+		_, _ = c.db.Exec(rebind(`INSERT OR REPLACE INTO contacts (session_id, jid, name) VALUES (?,?,?)`), sessionID, ct["jid"], ct["name"])
 	}
 }
 
 func (c *chatStore) listContacts(sessionID string) []map[string]string {
-	rows, _ := c.db.Query(`SELECT jid, name FROM contacts WHERE session_id=? ORDER BY name`, sessionID)
+	rows, _ := c.db.Query(rebind(`SELECT jid, name FROM contacts WHERE session_id=? ORDER BY name`), sessionID)
 	defer rows.Close()
 	out := []map[string]string{}
 	for rows.Next() {
