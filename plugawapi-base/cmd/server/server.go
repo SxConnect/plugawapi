@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"net/http"
 	"os"
 	"log/slog"
+	"time"
 
 	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/store/sqlstore"
@@ -17,6 +20,7 @@ type server struct {
 	broker    *Broker
 	sessions  *SessionManager
 	chatStore *chatStore
+	redis     *redisClient
 	sip       *sipGateway
 	log       *slog.Logger
 	staticDir string
@@ -89,6 +93,10 @@ func newServer(ctx context.Context, dbPath, staticDir string, maxCalls int, log 
 	)`)
 	_, _ = chatDB.Exec(`CREATE INDEX IF NOT EXISTS idx_contacts_session ON contacts(session_id)`)
 	cs := newChatStore(chatDB)
+	rc := newRedisClient()
+	if rc != nil {
+		log.Info("Redis connected")
+	}
 	store.SetOSInfo("PlugaWAPI", [3]uint32{0, 1, 0})
 	dialect := "sqlite3"
 	if os.Getenv("DATABASE_URL") != "" {
@@ -116,5 +124,27 @@ func newServer(ctx context.Context, dbPath, staticDir string, maxCalls int, log 
 
 	gw, _ := newSipGateway(log, ":5060")
 	go func() { _ = gw.start(ctx) }()
-	return &server{broker: broker, sessions: mgr, chatStore: cs, sip: gw, log: log, staticDir: staticDir}, nil
+	// DLQ worker
+	if rc != nil {
+		go func() {
+			for {
+				time.Sleep(10 * time.Second)
+				payload := rc.dlqPop()
+				if payload == nil {
+					continue
+				}
+				// retry delivery
+				url := os.Getenv("PLUGAWAPI_WEBHOOK_URL")
+				if url == "" {
+					continue
+				}
+				resp, err := http.Post(url, "application/json", bytes.NewReader(payload))
+				if err != nil || resp.StatusCode >= 300 {
+					rc.dlqPush(payload)
+				}
+				if resp != nil { resp.Body.Close() }
+			}
+		}()
+	}
+	return &server{broker: broker, sessions: mgr, chatStore: cs, redis: rc, sip: gw, log: log, staticDir: staticDir}, nil
 }

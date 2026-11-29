@@ -36,3 +36,4 @@
 ## Progresso
 - openDB suporta DATABASE_URL (fallback SQLite) ✓
 - Schema PostgreSQL: pendente (placeholders ? precisam de $1)
+- Redis cache + DLQ worker ✓
