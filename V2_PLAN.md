@@ -33,3 +33,6 @@
 ## Compatibilidade
 - V1.0 (main) permanece estável com SQLite.
 - V2.0 (v2) é a versão de escala.
+## Progresso
+- openDB suporta DATABASE_URL (fallback SQLite) ✓
+- Schema PostgreSQL: pendente (placeholders ? precisam de $1)

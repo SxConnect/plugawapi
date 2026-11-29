@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"database/sql"
+	"os"
 	"log/slog"
 
 	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/store/sqlstore"
 	waLog "go.mau.fi/whatsmeow/util/log"
 	_ "modernc.org/sqlite"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 type server struct {
@@ -21,6 +23,14 @@ type server struct {
 }
 
 func openDB(dbPath string) (*sql.DB, error) {
+	if url := os.Getenv("DATABASE_URL"); url != "" {
+		db, err := sql.Open("pgx", url)
+		if err != nil {
+			return nil, err
+		}
+		db.SetMaxOpenConns(10)
+		return db, nil
+	}
 	dsn := "file:" + dbPath + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -41,9 +51,21 @@ func newServer(ctx context.Context, dbPath, staticDir string, maxCalls int, log 
 	} else {
 		chatPath = chatPath + "_chat"
 	}
-	chatDB, err := openDB(chatPath)
-	if err != nil {
-		return nil, err
+	var chatDB *sql.DB
+	if os.Getenv("DATABASE_URL") != "" {
+		chatDB = db
+	} else {
+		chatPath := dbPath
+		if len(chatPath) > 3 && chatPath[len(chatPath)-3:] == ".db" {
+			chatPath = chatPath[:len(chatPath)-3] + "_chat.db"
+		} else {
+			chatPath = chatPath + "_chat"
+		}
+		var err error
+		chatDB, err = openDB(chatPath)
+		if err != nil {
+			return nil, err
+		}
 	}
 	_, _ = chatDB.Exec(`CREATE TABLE IF NOT EXISTS messages (
 		id TEXT PRIMARY KEY,
@@ -68,7 +90,11 @@ func newServer(ctx context.Context, dbPath, staticDir string, maxCalls int, log 
 	_, _ = chatDB.Exec(`CREATE INDEX IF NOT EXISTS idx_contacts_session ON contacts(session_id)`)
 	cs := newChatStore(chatDB)
 	store.SetOSInfo("PlugaWAPI", [3]uint32{0, 1, 0})
-	container := sqlstore.NewWithDB(db, "sqlite3", waLog.Noop)
+	dialect := "sqlite3"
+	if os.Getenv("DATABASE_URL") != "" {
+		dialect = "postgres"
+	}
+	container := sqlstore.NewWithDB(db, dialect, waLog.Noop)
 	if err := container.Upgrade(ctx); err != nil {
 		return nil, err
 	}
