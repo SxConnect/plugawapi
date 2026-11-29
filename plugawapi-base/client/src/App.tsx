@@ -1,9 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { PlusCircle } from "lucide-react";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Button } from "@/components/ui/button";
 import { Toaster } from "@/components/ui/sonner";
 import { AppShell } from "@/components/layout/AppShell";
 import { CallsPage } from "@/pages/CallsPage";
+import { ApiTester } from "@/pages/ApiTester";
 import { SessionPairing } from "@/components/domain/session/SessionPairing";
 import { SessionHeader } from "@/components/domain/session/SessionHeader";
 import { IncomingCallModal } from "@/components/domain/call/IncomingCallModal";
@@ -22,10 +24,12 @@ export const App = () => {
     ensureCallsWired();
   }, []);
 
+  const [showTester, setShowTester] = useState(false);
   const active = sessions.find((s) => s.id === activeId) ?? null;
 
   return (
     <TooltipProvider delayDuration={200}>
+      <div className="fixed bottom-4 right-4 z-50"><Button onClick={() => setShowTester(!showTester)} size="sm">{showTester ? 'Fechar Tester' : 'API Tester'}</Button></div>
       <AppShell>
         {sessions.length === 0 ? (
           <EmptyState
@@ -33,6 +37,8 @@ export const App = () => {
             title="No accounts yet"
             description="Create your first WhatsApp account from the sidebar to start calling."
           />
+        ) : showTester ? (
+          <ApiTester />
         ) : active ? (
           <div className="space-y-6">
             <SessionHeader session={active} />
