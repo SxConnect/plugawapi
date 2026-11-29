@@ -51,9 +51,29 @@ func (s *server) handleListChats(w http.ResponseWriter, r *http.Request) {
 	if s.chatStore == nil { s.log.Error("chatStore nil"); writeJSON(w,500,map[string]string{"error":"nil chatstore"}); return }
 	s.log.Info("listChats called", "sid", sid)
 	out := s.chatStore.listChats(sid)
+	if sess != nil {
+		for _, c := range out {
+			jid, _ := types.ParseJID(c["jid"].(string))
+			lookupJID := jid
+			if jid.Server == types.HiddenUserServer {
+				if pn, err := sess.client.Store.LIDs.GetPNForLID(r.Context(), jid); err == nil && !pn.IsEmpty() {
+					lookupJID = pn
+				}
+			}
+			info, err := sess.client.Store.Contacts.GetContact(r.Context(), lookupJID)
+			if err == nil {
+				if info.FullName != "" {
+					c["name"] = info.FullName
+				} else if info.PushName != "" {
+					c["name"] = info.PushName
+				} else if info.BusinessName != "" {
+					c["name"] = info.BusinessName
+				}
+			}
+		}
+	}
 	s.log.Info("listChats done", "count", len(out))
 	writeJSON(w, 200, map[string]any{"chats": out})
-	_ = sess
 }
 
 func (s *server) handleListMessages(w http.ResponseWriter, r *http.Request) {
