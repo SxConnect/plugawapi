@@ -8,6 +8,7 @@ import { CallsPage } from "@/pages/CallsPage";
 import { MessagesPage } from "@/pages/MessagesPage";
 import { ContactsPage } from "@/pages/ContactsPage";
 import { GroupsPage } from "@/pages/GroupsPage";
+import { SettingsPage } from "@/pages/SettingsPage";
 import { ApiTester } from "@/pages/ApiTester";
 import { SessionPairing } from "@/components/domain/session/SessionPairing";
 import { SessionHeader } from "@/components/domain/session/SessionHeader";
@@ -28,7 +29,7 @@ export const App = () => {
   }, []);
 
   const [showTester, setShowTester] = useState(false);
-  const [view, setView] = useState<"calls" | "messages" | "contacts" | "groups">("calls");
+  const [view, setView] = useState<"calls" | "messages" | "contacts" | "groups" | "settings">("calls");
   const active = sessions.find((s) => s.id === activeId) ?? null;
 
   return (
@@ -37,7 +38,7 @@ export const App = () => {
       <AppShell>
         {sessions.length > 0 && active && (
           <div className="mb-4 flex gap-2">
-            {(["calls","messages","contacts","groups"] as const).map((v) => (
+            {(["calls","messages","contacts","groups","settings"] as const).map((v) => (
               <button key={v} onClick={() => setView(v)} className={`px-3 py-1 text-sm rounded ${view===v ? "bg-primary text-primary-foreground" : "bg-muted"}`}>{v}</button>
             ))}
           </div>
@@ -53,7 +54,7 @@ export const App = () => {
         ) : active ? (
           <div className="space-y-6">
             <SessionHeader session={active} />
-            {active.paired ? (view === "calls" ? <CallsPage sid={active.id} /> : view === "messages" ? <MessagesPage sid={active.id} /> : view === "contacts" ? <ContactsPage sid={active.id} /> : <GroupsPage sid={active.id} />) : <SessionPairing session={active} />}
+            {active.paired ? (view === "calls" ? <CallsPage sid={active.id} /> : view === "messages" ? <MessagesPage sid={active.id} /> : view === "contacts" ? <ContactsPage sid={active.id} /> : view === "groups" ? <GroupsPage sid={active.id} /> : <SettingsPage />) : <SessionPairing session={active} />}
           </div>
         ) : (
           <EmptyState title="Select an account" description="Choose an account from the sidebar." />
