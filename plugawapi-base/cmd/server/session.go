@@ -227,38 +227,51 @@ func (s *Session) handleEvent(rawEvt any) {
 						continue
 					}
 					content := ""
+					mediaType := "text"
+					mediaURL := ""
 					if mi.Message != nil {
 						content = mi.Message.GetConversation()
 						if content == "" && mi.Message.ExtendedTextMessage != nil {
 							content = mi.Message.ExtendedTextMessage.GetText()
 						}
-						if content == "" && mi.Message.ImageMessage != nil {
-							content = mi.Message.ImageMessage.GetCaption()
+						if mi.Message.ImageMessage != nil {
 							if content == "" {
-								content = "[imagem]"
+								content = mi.Message.ImageMessage.GetCaption()
+								if content == "" { content = "[imagem]" }
 							}
+							mediaType = "image"
+							mediaURL = mi.Message.ImageMessage.GetURL()
 						}
-						if content == "" && mi.Message.VideoMessage != nil {
-							content = mi.Message.VideoMessage.GetCaption()
+						if mi.Message.VideoMessage != nil {
 							if content == "" {
-								content = "[video]"
+								content = mi.Message.VideoMessage.GetCaption()
+								if content == "" { content = "[video]" }
 							}
+							mediaType = "video"
+							mediaURL = mi.Message.VideoMessage.GetURL()
 						}
-						if content == "" && mi.Message.AudioMessage != nil {
-							content = "[audio]"
+						if mi.Message.AudioMessage != nil {
+							if content == "" { content = "[audio]" }
+							mediaType = "audio"
+							mediaURL = mi.Message.AudioMessage.GetURL()
 						}
-						if content == "" && mi.Message.DocumentMessage != nil {
-							content = mi.Message.DocumentMessage.GetFileName()
+						if mi.Message.DocumentMessage != nil {
 							if content == "" {
-								content = "[documento]"
+								content = mi.Message.DocumentMessage.GetFileName()
+								if content == "" { content = "[documento]" }
 							}
+							mediaType = "document"
+							mediaURL = mi.Message.DocumentMessage.GetURL()
 						}
 					}
-					if content == "" && mi.Message.StickerMessage != nil {
-						content = "[sticker]"
+					if mi.Message.StickerMessage != nil {
+						if content == "" { content = "[sticker]" }
+						mediaType = "sticker"
+						mediaURL = mi.Message.StickerMessage.GetURL()
 					}
-					if content == "" && mi.Message.LocationMessage != nil {
-						content = "[localização]"
+					if mi.Message.LocationMessage != nil {
+						if content == "" { content = "[localização]" }
+						mediaType = "location"
 					}
 					if content == "" && mi.Message.ContactMessage != nil {
 						content = "[contato]"
@@ -282,7 +295,7 @@ func (s *Session) handleEvent(rawEvt any) {
 							}
 						}()
 						s.log.Info("saving content", "len", len(content), "firstbyte", fmt.Sprintf("%x", []byte(content)[:1]))
-						s.chatStore.save(s.id, chatJID, sender, content, "text", "", ts, fromMe)
+						s.chatStore.save(s.id, chatJID, sender, content, mediaType, mediaURL, ts, fromMe)
 						s.log.Info("history msg saved", "chat", chatJID)
 					}()
 				}
